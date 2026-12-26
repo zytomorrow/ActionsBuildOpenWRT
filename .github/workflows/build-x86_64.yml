@@ -5,8 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       openwrtTag:
-        description: '需要编译的版本'
+        description: '需要编译的版本（例如 v25.12.2）'
         required: true
+        default: 'v25.12.2'
         type: string
 
 env:
@@ -61,10 +62,9 @@ jobs:
     - name: Freeing up disk space
       uses: easimon/maximize-build-space@master
       with:
-        # ★ root-reserve-mb 保持较小即可，因为 ext4 根分区无法在线缩小，
-        #   这个 Action 实际是通过创建 LVM 卷挂到工作目录来扩容，
-        #   根分区真正的空间问题由下一步手动解决。
-        root-reserve-mb: 2048
+        # ★ 给根分区留足空间：apt 安装的编译器、临时文件等仍写在根分区。
+        #   之前只留 2G，runner 镜像变胖后 apt 会报 No space left on device。
+        root-reserve-mb: 16384
         swap-size-mb: 1
         remove-dotnet: 'true'
         remove-android: 'true'
@@ -79,7 +79,7 @@ jobs:
         df -hT
         echo "=============================================================================="
 
-    # ★ 新增：清理根分区 + 把 apt 的写入路径重定向到 121G 的 buildlv 卷
+    # ★ 新增：清理根分区 + 把 apt 的 lists/cache 转为独立目录（根分区已留 16G）
     - name: Clean root partition and redirect apt
       run: |
         echo ">>> Before clean:"
@@ -93,9 +93,9 @@ jobs:
                     /usr/share/icons/* \
                     /usr/share/fonts/* 2>/dev/null || true
 
-        # 2) 把 apt 的 lists 与 cache 重定向到 buildlv（在 $GITHUB_WORKSPACE 的上级目录）
-        #    注意：$GITHUB_WORKSPACE = /home/runner/work/ActionsBuildOpenWRT/ActionsBuildOpenWRT
-        #    而 buildlv 挂载在 /home/runner/work/ActionsBuildOpenWRT
+        # 2) 把 apt 的 lists 与 cache 放进独立目录，避免 apt 安装时写进根分区默认路径
+        #    注意：buildlv 挂载的是 $GITHUB_WORKSPACE 本身，这里保留在 /home/runner/work/.apt
+        #    根分区已通过 root-reserve-mb 预留 16G，足够 apt 写入。
         APT_BASE="/home/runner/work/.apt"
         sudo mkdir -p "${APT_BASE}/lists/partial" \
                       "${APT_BASE}/cache/archives/partial"
@@ -136,9 +136,9 @@ jobs:
         sudo timedatectl set-timezone "$TZ"
         sudo chown $USER:$GROUPS $GITHUB_WORKSPACE
 
-        # ★ 编译过程中的临时文件放到 buildlv，避免占满根分区
-        echo "TMPDIR=/home/runner/work/.tmp" >> $GITHUB_ENV
-        mkdir -p /home/runner/work/.tmp
+        # ★ 编译过程中的临时文件放到工作区（buildlv），避免占满根分区
+        echo "TMPDIR=$GITHUB_WORKSPACE/.tmp" >> $GITHUB_ENV
+        mkdir -p "$GITHUB_WORKSPACE/.tmp"
 
         echo ">>> After init env:"
         df -hT
