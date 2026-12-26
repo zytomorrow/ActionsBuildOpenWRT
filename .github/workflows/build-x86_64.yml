@@ -59,18 +59,11 @@ jobs:
         npm_clean: "True"
         os_swap: "True"
 
-    - name: Freeing up disk space
-      uses: easimon/maximize-build-space@master
-      with:
-        # ★ 给根分区留足空间：apt 安装的编译器、临时文件等仍写在根分区。
-        #   之前只留 2G，runner 镜像变胖后 apt 会报 No space left on device。
-        root-reserve-mb: 16384
-        swap-size-mb: 1
-        remove-dotnet: 'true'
-        remove-android: 'true'
-        remove-haskell: 'true'
-        remove-codeql: 'true'
-        remove-docker-images: 'true'
+    # ★ 不再使用 easimon/maximize-build-space。
+    #   这台 runner 的 /mnt 和 / 在同一个文件系统上，该 Action 会把
+    #   root PV 之外的剩余空间又当成"临时盘"全部分配掉，导致根分区
+    #   只剩约 100M，随后 apt 安装直接 No space left on device。
+    #   上一步 Optimize Disk Space 已经把根分区释放到约 124G，直接用它。
 
     - name: Free up disk space complete
       run: |
@@ -79,7 +72,7 @@ jobs:
         df -hT
         echo "=============================================================================="
 
-    # ★ 新增：清理根分区 + 把 apt 的 lists/cache 转为独立目录（根分区已留 16G）
+    # ★ 新增：清理根分区 + 把 apt 的 lists/cache 转为独立目录
     - name: Clean root partition and redirect apt
       run: |
         echo ">>> Before clean:"
@@ -94,8 +87,6 @@ jobs:
                     /usr/share/fonts/* 2>/dev/null || true
 
         # 2) 把 apt 的 lists 与 cache 放进独立目录，避免 apt 安装时写进根分区默认路径
-        #    注意：buildlv 挂载的是 $GITHUB_WORKSPACE 本身，这里保留在 /home/runner/work/.apt
-        #    根分区已通过 root-reserve-mb 预留 16G，足够 apt 写入。
         APT_BASE="/home/runner/work/.apt"
         sudo mkdir -p "${APT_BASE}/lists/partial" \
                       "${APT_BASE}/cache/archives/partial"
@@ -136,7 +127,7 @@ jobs:
         sudo timedatectl set-timezone "$TZ"
         sudo chown $USER:$GROUPS $GITHUB_WORKSPACE
 
-        # ★ 编译过程中的临时文件放到工作区（buildlv），避免占满根分区
+        # ★ 编译过程中的临时文件放到工作区，避免占满根分区
         echo "TMPDIR=$GITHUB_WORKSPACE/.tmp" >> $GITHUB_ENV
         mkdir -p "$GITHUB_WORKSPACE/.tmp"
 
