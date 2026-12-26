@@ -60,7 +60,10 @@ jobs:
 
     - name: Freeing up disk space
       uses: easimon/maximize-build-space@master
-      with: 
+      with:
+        # ★ root-reserve-mb 保持较小即可，因为 ext4 根分区无法在线缩小，
+        #   这个 Action 实际是通过创建 LVM 卷挂到工作目录来扩容，
+        #   根分区真正的空间问题由下一步手动解决。
         root-reserve-mb: 2048
         swap-size-mb: 1
         remove-dotnet: 'true'
@@ -76,6 +79,35 @@ jobs:
         df -hT
         echo "=============================================================================="
 
+    # ★ 新增：清理根分区 + 把 apt 的写入路径重定向到 121G 的 buildlv 卷
+    - name: Clean root partition and redirect apt
+      run: |
+        echo ">>> Before clean:"
+        df -hT /
+
+        # 1) 从根分区删除可安全移除的文档/本地化/字体/图标等
+        sudo rm -rf /usr/share/doc/* \
+                    /usr/share/man/* \
+                    /usr/share/info/* \
+                    /usr/share/locale/* \
+                    /usr/share/icons/* \
+                    /usr/share/fonts/* 2>/dev/null || true
+
+        # 2) 把 apt 的 lists 与 cache 重定向到 buildlv（在 $GITHUB_WORKSPACE 的上级目录）
+        #    注意：$GITHUB_WORKSPACE = /home/runner/work/ActionsBuildOpenWRT/ActionsBuildOpenWRT
+        #    而 buildlv 挂载在 /home/runner/work/ActionsBuildOpenWRT
+        APT_BASE="/home/runner/work/.apt"
+        sudo mkdir -p "${APT_BASE}/lists/partial" \
+                      "${APT_BASE}/cache/archives/partial"
+        sudo rm -rf /var/lib/apt/lists /var/cache/apt
+        sudo ln -s "${APT_BASE}/lists" /var/lib/apt/lists
+        sudo ln -s "${APT_BASE}/cache" /var/cache/apt
+
+        echo ">>> After clean & redirect:"
+        df -hT /
+        echo "APT lists -> $(readlink -f /var/lib/apt/lists)"
+        echo "APT cache -> $(readlink -f /var/cache/apt)"
+
     - name: Checkout
       uses: actions/checkout@main
 
@@ -84,20 +116,33 @@ jobs:
         DEBIAN_FRONTEND: noninteractive
       run: |
         sudo -E apt-get -qq update
-        sudo -E apt-get -qq install ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
-        bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib \
-        git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
-        libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libreadline-dev libssl-dev libtool lrzsz \
-        mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python2.7 python3 python3-pyelftools \
-        libpython3-dev qemu-utils rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip \
-        vim wget xmlto xxd zlib1g-dev python3-setuptools
+        # ★ 使用 --no-install-recommends 减少根分区 /usr 的安装量；
+        #   移除 python2.7（v25.12.2 已不再需要）
+        sudo -E apt-get -qq install --no-install-recommends \
+          ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+          bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext \
+          gcc-multilib g++-multilib git gperf haveged help2man intltool libc6-dev-i386 \
+          libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
+          libncurses5-dev libncursesw5-dev libreadline-dev libssl-dev libtool lrzsz \
+          mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf \
+          python3 python3-pyelftools libpython3-dev qemu-utils rsync scons \
+          squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget \
+          xmlto xxd zlib1g-dev python3-setuptools
         sudo -E apt-get -qq autoremove --purge
         sudo -E apt-get -qq clean
-        sudo rm -rf /etc/apt/sources.list.d/* /usr/local/lib/android /opt/ghc /usr/share/dotnet /usr/local/graalvm /usr/local/.ghcup \
-        /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/node_modules
+        sudo rm -rf /etc/apt/sources.list.d/* /usr/local/lib/android /opt/ghc \
+          /usr/share/dotnet /usr/local/graalvm /usr/local/.ghcup \
+          /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/node_modules
         sudo timedatectl set-timezone "$TZ"
         sudo chown $USER:$GROUPS $GITHUB_WORKSPACE
-    
+
+        # ★ 编译过程中的临时文件放到 buildlv，避免占满根分区
+        echo "TMPDIR=/home/runner/work/.tmp" >> $GITHUB_ENV
+        mkdir -p /home/runner/work/.tmp
+
+        echo ">>> After init env:"
+        df -hT
+
     - name: setup node and use node
       uses: actions/setup-node@v4
       with:
@@ -107,7 +152,7 @@ jobs:
       working-directory: ./
       run: |
         git clone --depth=1 $REPO_URL -b $REPO_BRANCH openwrt
-        
+
     - name: Load custom feeds
       run: |
         [ -e $FEEDS_CONF ] && mv $FEEDS_CONF openwrt/feeds.conf.default
@@ -119,13 +164,20 @@ jobs:
       run: |
         cp $CONFIG_FILE $OPENWRT_PATH/.config
         cd $OPENWRT_PATH
-        make defconfig > /dev/null 2>&1
+        # ★ 不再把 defconfig 输出静默丢弃，保留日志以便排查目标配置是否被取消
+        make defconfig
         SOURCE_REPO="$(echo $REPO_URL | awk -F '/' '{print $(NF)}')"
         echo "SOURCE_REPO=$SOURCE_REPO" >> $GITHUB_ENV
         DEVICE_TARGET=$(cat .config | grep CONFIG_TARGET_BOARD | awk -F '"' '{print $2}')
         echo "DEVICE_TARGET=$DEVICE_TARGET" >> $GITHUB_ENV
         DEVICE_SUBTARGET=$(cat .config | grep CONFIG_TARGET_SUBTARGET | awk -F '"' '{print $2}')
         echo "DEVICE_SUBTARGET=$DEVICE_SUBTARGET" >> $GITHUB_ENV
+
+        # ★ 确认目标配置未被取消
+        grep -E '^CONFIG_TARGET_(x86|BOARD|SUBTARGET)' .config || {
+          echo "::error::目标配置缺失，.config 中不存在 CONFIG_TARGET_* 项"
+          exit 1
+        }
 
     - name: Cache Toolchain
       if: env.CACHE_TOOLCHAIN == 'true'
@@ -134,7 +186,7 @@ jobs:
         ccache: false
         mixkey: ${{ env.SOURCE_REPO }}-${{ env.REPO_BRANCH }}-${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}
         prefix: ${{ env.OPENWRT_PATH }}
-        
+
     - name: Update feeds
       run: cd openwrt && ./scripts/feeds update -a
 
@@ -144,11 +196,12 @@ jobs:
     - name: Load custom configuration
       run: |
         [ -e files ] && mv files openwrt/files
-        [ -e $CONFIG_FILE ] && mv $CONFIG_FILE openwrt/.config
+        # ★ 改用 cp，避免把原始 config/x86_64.config 移走
+        [ -e $CONFIG_FILE ] && cp $CONFIG_FILE openwrt/.config
         chmod +x $DIY_P2_SH
         cd openwrt
         $GITHUB_WORKSPACE/$DIY_P2_SH
-    
+
     # - name: Change Rust's config
     #   run: |
     #     cd openwrt
@@ -161,6 +214,11 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        # ★ 校验目标配置仍在，避免 defconfig 把目标取消
+        grep -E '^CONFIG_TARGET_(x86|BOARD|SUBTARGET)' .config || {
+          echo "::error::make defconfig 后目标配置丢失，请检查 config/x86_64.config 或 scripts/x86_64.sh"
+          exit 1
+        }
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -171,6 +229,14 @@ jobs:
         cd openwrt
         echo -e "$(nproc) thread compile"
         make -j$(nproc) || make -j1 || make -j1 V=s
+
+        # ★ 校验 bin/targets 是否真的生成，避免“make 返回 0 但没产出”被静默忽略
+        if [ ! -d bin/targets ]; then
+          echo "::error::编译结束但 bin/targets 未生成，可能 make 以空目标退出"
+          ls -la bin/ 2>/dev/null || echo "bin 目录不存在"
+          exit 1
+        fi
+
         echo "status=success" >> $GITHUB_OUTPUT
         grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
         [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
@@ -189,7 +255,8 @@ jobs:
 
     - name: Organize files
       id: organize
-      if: env.UPLOAD_FIRMWARE == 'true' && !cancelled()
+      # ★ 增加编译成功判断，避免编译失败时还去 cd 不存在的目录
+      if: steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled()
       run: |
         cd openwrt/bin/targets/*/*
         rm -rf packages
