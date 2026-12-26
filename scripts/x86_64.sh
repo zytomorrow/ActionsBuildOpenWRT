@@ -24,3 +24,12 @@ clone_package() {
 clone_package luci-app-advancedplus https://github.com/sirpdboy/luci-app-advancedplus.git
 clone_package luci-app-log-viewer https://github.com/OneNAS-space/luci-app-log-viewer.git v1.5.0-r5
 clone_package luci-app-turboacc https://github.com/Arthur97172/luci-app-turboacc.git 1.3.5-r1
+
+# op-packages 的 luci-app-homebox 把发行号写进了 PKG_VERSION（1.0.1-r4），
+# 25.12 的 apk 打包会再拼一次 PKG_RELEASE，得到非法版本 1.0.1-r4-r1。
+# 拆成正常的 PKG_VERSION=1.0.1 + PKG_RELEASE=4。
+homebox_makefile="feeds/openwrt_kiddin9/luci-app-homebox/Makefile"
+if [ -f "$homebox_makefile" ]; then
+	sed -i -e 's/^PKG_VERSION:=1\.0\.1-r4$/PKG_VERSION:=1.0.1/' \
+	       -e 's/^PKG_RELEASE:=1$/PKG_RELEASE:=4/' "$homebox_makefile"
+fi
