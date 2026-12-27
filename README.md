@@ -81,6 +81,7 @@ Build OpenWRT By Github Actions
 - x86_64：BIOS 的 DMI 是 `Default string` 占位符时，把 LuCI / Vantage 显示的型号改为 `Intel N100`（`files/etc/rc.local`，仅 x86_64 生效）
 - x86_64：`/etc/rc.d/S95smartd` 启动时被清掉，改由 `/etc/rc.local` 兜底启动 smartd
 - x86_64：安装 zsh 时默认使用 zsh 登录——`files/etc/uci-defaults/98-root-shell-zsh` 首次启动把 root 的登录 shell 从 `/bin/ash` 改为 `/usr/bin/zsh`，并新增 `files/etc/zsh/zshrc` 配置 zsh 原生彩色提示符（修复登录后提示符显示 `\[\e]0;\u@\h: \w\a\]...` 原始转义的问题）
+- x86_64：内核开启 BTF（`CONFIG_KERNEL_DEBUG_INFO_BTF=y`，同时显式关闭 `CONFIG_KERNEL_DEBUG_INFO_REDUCED`），并加入 `kmod-sched-bpf`
 
 ### 20250205
 
