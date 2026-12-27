@@ -72,9 +72,14 @@ Build OpenWRT By Github Actions
 
 ## 已安装主题
 
-- luci-theme-argon 
+- luci-theme-vantage（x86_64；含 luci-app-vantage Dashboard 和简体中文翻译）
 
 ## 更新日志
+
+### 20261228
+
+- x86_64：内置 Vantage 主题（`luci-theme-vantage` v1.4.1）、Dashboard（`luci-app-vantage`）和简体中文翻译
+- 新增 `anothaDev/luci-theme-vantage` feed 并固定到 `v1.4.1`，首次启动自动选用 Vantage
 
 ### 20261227
 
