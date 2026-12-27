@@ -1,0 +1,10 @@
+#!/bin/sh
+# Use zsh as root's login shell when zsh is installed.
+# The stock base-files /etc/passwd hardcodes /bin/ash; do it here so the
+# change is applied on first boot of a freshly flashed image (and only when
+# zsh actually exists in the image).
+[ -x /usr/bin/zsh ] || exit 0
+if grep -q '^root:.*:/bin/ash$' /etc/passwd; then
+	sed -i 's#^root:\(.*\):/bin/ash$#root:\1:/usr/bin/zsh#' /etc/passwd
+fi
+exit 0

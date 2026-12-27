@@ -1,0 +1,18 @@
+# ImmortalWrt zsh defaults (created 2026-12-27)
+# zsh uses its own prompt syntax (%n, %m, %~, %#, %F{...}).
+# /etc/profile's PS1 is ash/bash syntax and must not be inherited by zsh.
+
+if [[ -o interactive ]]; then
+	PROMPT='%B%F{green}%n@%m%f%b:%B%F{cyan}%~%f%b %# '
+	case "$TERM" in
+		xterm*|rxvt*|tmux*|screen*)
+			PROMPT=$'%{\e]0;%n@%m: %~\a%}'"$PROMPT"
+			;;
+	esac
+
+	# Keep zsh history separate from the busybox ash history exported by
+	# /etc/profile.d/busybox-history-file.sh.
+	HISTFILE=$HOME/.zsh_history
+	HISTSIZE=1000
+	SAVEHIST=1000
+fi
