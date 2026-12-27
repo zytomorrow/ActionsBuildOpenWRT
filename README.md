@@ -76,6 +76,11 @@ Build OpenWRT By Github Actions
 
 ## 更新日志
 
+### 20261227
+
+- x86_64：BIOS 的 DMI 是 `Default string` 占位符时，把 LuCI / Vantage 显示的型号改为 `Intel N100`（`files/etc/rc.local`，仅 x86_64 生效）
+- x86_64：`/etc/rc.d/S95smartd` 启动时被清掉，改由 `/etc/rc.local` 兜底启动 smartd
+
 ### 20250205
 
 确定树莓派4B的插件

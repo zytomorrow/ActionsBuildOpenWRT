@@ -1,0 +1,29 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+# 25.12: /etc/rc.d/S95smartd is removed during early boot on this x86 box,
+# so start smartd here instead (no-op where the init script is absent).
+[ -x /etc/init.d/smartd ] && /etc/init.d/smartd start
+
+# 2026-12-27: this x86 box's BIOS leaves the DMI/SMBIOS vendor and product
+# as "Default string", which OpenWrt reports as model "Default string
+# Default string". Show the CPU model instead; the hostname stays ImmortalWrt.
+# /tmp/sysinfo is rebuilt by preinit on every boot, so apply it here each time.
+# Guarded so the shared files/ overlay is a no-op on other targets.
+if [ "$(uname -m)" = "x86_64" ]; then
+	case "$(cat /tmp/sysinfo/model 2>/dev/null)" in
+	"Default string Default string"|"")
+		echo "Intel N100" > /tmp/sysinfo/model
+		echo "intel-n100" > /tmp/sysinfo/board_name
+		if [ -f /etc/board.json ] && command -v jq >/dev/null 2>&1; then
+			jq -e '.model.name == "Intel N100" and .model.id == "intel-n100"' /etc/board.json >/dev/null 2>&1 || {
+				jq '.model.name = "Intel N100" | .model.id = "intel-n100"' /etc/board.json > /tmp/board.json.new &&
+					cat /tmp/board.json.new > /etc/board.json
+				rm -f /tmp/board.json.new
+			}
+		fi
+		;;
+	esac
+fi
+
+exit 0
