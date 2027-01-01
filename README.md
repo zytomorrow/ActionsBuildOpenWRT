@@ -28,7 +28,7 @@ Build OpenWRT By Github Actions
 - luci-app-opkg 
 - luci-app-ramfree 
 - luci-app-syscontrol 
-- luci-app-tailscale 
+- luci-app-tailscale-community 
 - luci-app-taskschedule 
 - luci-app-temp-status 
 - luci-app-ttyd 
@@ -79,8 +79,8 @@ Build OpenWRT By Github Actions
 
 ### 20270101
 
-- x86_64：新增 Tailscale 管理界面 `luci-app-tailscale`（来自已有的 `openwrt_kiddin9` feed，v2.0.5-r10）及简体中文翻译 `luci-i18n-tailscale-zh-cn`
-- 该 LuCI 应用自带 ucode 后端和 Tailscale 二进制在线更新器，会在首次配置时自行下载 `tailscale` 可执行文件，因此不再单独选择 packages feed 的 `tailscale` 包；两者都会安装 `/etc/init.d/tailscale` 和 `/etc/config/tailscale`，同时选择会文件冲突
+- x86_64：Tailscale 改用 packages feed 的 `tailscale`（1.106.4-r2）加 luci feed 的 `luci-app-tailscale-community` 及简体中文翻译 `luci-i18n-tailscale-community-zh-cn`
+- 放弃 `openwrt_kiddin9` 的 `luci-app-tailscale`（2.0.5-r10）：它的 init 不设置 `TS_DEBUG_FIREWALL_MODE`，`tailscaled` 默认按 iptables 模式写规则，而本固件只有 `iptables-zz-legacy`、没有 `ip6tables`，因此启动后不可用；`tailscale` 包的 init 默认 `fw_mode=nftables`，与 fw4 一致。两者都提供 `/etc/init.d/tailscale`，不能同时选择
 - x86_64：新增猫饭主题 `luci-theme-maofan`（来自已有的 `openwrt_kiddin9` feed，v1.3.6-r8），随包带入它依赖的 `luci-app-maofan` 和 `maofan-data`
 - 猫饭主题的 uci-defaults 只注册主题、不切换默认主题，首次启动仍选用 Vantage；需要时在 LuCI「系统 → 语言和界面」里切换到猫饭
 
