@@ -83,9 +83,6 @@ Build OpenWRT By Github Actions
 - 该 LuCI 应用自带 ucode 后端和 Tailscale 二进制在线更新器，会在首次配置时自行下载 `tailscale` 可执行文件，因此不再单独选择 packages feed 的 `tailscale` 包；两者都会安装 `/etc/init.d/tailscale` 和 `/etc/config/tailscale`，同时选择会文件冲突
 - x86_64：新增猫饭主题 `luci-theme-maofan`（来自已有的 `openwrt_kiddin9` feed，v1.3.6-r8），随包带入它依赖的 `luci-app-maofan` 和 `maofan-data`
 - 猫饭主题的 uci-defaults 只注册主题、不切换默认主题，首次启动仍选用 Vantage；需要时在 LuCI「系统 → 语言和界面」里切换到猫饭
-- x86_64：`config/x86_64.config` 的 `CONFIG_TARGET_ROOTFS_PARTSIZE` 由 1024 调到 13000（MiB）。根文件系统分区 p2 从 1G 变成约 12.7G，overlay（`/overlay`）由 865.7M 扩到约 12.5G，13.4G 的 `nvme0n1` 基本用满
-- 分区表随之变化，sysupgrade 会提示 `Partition layout has changed. Full image will be written.` 并改写整盘（配置备份放 p1，首次启动由 `79_move_config` 还原）；也可以直接 `gzip -dc ...-squashfs-combined-efi.img.gz | dd of=/dev/nvme0n1`
-- 整盘镜像未压缩约 13.9G（`KERNEL_PARTSIZE 256 + ROOTFS_PARTSIZE 13000`），多出来的都是 0，gzip 后体积基本不变
 
 ### 20261228
 
