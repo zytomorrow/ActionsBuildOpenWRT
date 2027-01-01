@@ -73,6 +73,7 @@ Build OpenWRT By Github Actions
 ## 已安装主题
 
 - luci-theme-maofan（猫饭，x86_64；来自 `openwrt_kiddin9` feed，依赖 `luci-app-maofan` 和 `maofan-data`）
+  - 猫饭面板的 NAT 检测工具 `/usr/libexec/maofan-stun` 随固件内置（`files/usr/libexec/maofan-stun`，x86_64），刷机后无需再手动安装
 - luci-theme-vantage（x86_64；含 luci-app-vantage Dashboard 和简体中文翻译）
 
 ## 更新日志
@@ -86,6 +87,9 @@ Build OpenWRT By Github Actions
 - x86_64：修复 `homebox` 无法启动——`homebox` 包只装了 `/usr/bin/homebox`，没有 init 脚本和配置；新增 `/etc/init.d/homebox`（procd 启动 `homebox serve --host 0.0.0.0 --port 3300`）和 `/etc/config/homebox`（`enabled` 开关），LuCI「服务 → Homebox」页面随之可用
 - x86_64：新增猫饭主题 `luci-theme-maofan`（来自已有的 `openwrt_kiddin9` feed，v1.3.6-r8），随包带入它依赖的 `luci-app-maofan` 和 `maofan-data`
 - 猫饭主题的 uci-defaults 只注册主题、不切换默认主题，首次启动仍选用 Vantage；需要时在 LuCI「系统 → 语言和界面」里切换到猫饭
+- x86_64：内置猫饭面板的 NAT 检测工具 `/usr/libexec/maofan-stun`（`files/usr/libexec/maofan-stun`，0755，取自 `huladabang/luci-theme-maofan` v1.3.6 Release 的 `maofan-stun-linux-amd64`，SHA-256 `579c03912047c70a38f00509ea26bde78498da6013bc1e39d7375cec669fb3ae`）
+  - `maofan-data` 包不带这个二进制，它只在主题的 GitHub Release 里单独发布；之前刷机后丢失，面板「公网 IPv4」显示「—」、「NAT 类型」显示「需在线检测」（`stun.uc` 报 `No module named 'socket'` 且找不到 `maofan-stun`）
+  - `files/` 由 x86_64 和树莓派两个 workflow 共用，树莓派镜像也会带上这个 x86-64 文件，但 `config/RaspberryPi4B.config` 没装 maofan，不会被执行（约 60 KB）
 
 ### 20261228
 
