@@ -72,9 +72,15 @@ Build OpenWRT By Github Actions
 
 ## 已安装主题
 
+- luci-theme-maofan（猫饭，x86_64；来自 `openwrt_kiddin9` feed，依赖 `luci-app-maofan` 和 `maofan-data`）
 - luci-theme-vantage（x86_64；含 luci-app-vantage Dashboard 和简体中文翻译）
 
 ## 更新日志
+
+### 20270101
+
+- x86_64：新增猫饭主题 `luci-theme-maofan`（来自已有的 `openwrt_kiddin9` feed，v1.3.6-r8），随包带入它依赖的 `luci-app-maofan` 和 `maofan-data`
+- 猫饭主题的 uci-defaults 只注册主题、不切换默认主题，首次启动仍选用 Vantage；需要时在 LuCI「系统 → 语言和界面」里切换到猫饭
 
 ### 20261228
 
